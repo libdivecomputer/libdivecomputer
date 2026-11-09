@@ -29,12 +29,24 @@
 extern "C" {
 #endif /* __cplusplus */
 
-#if defined(__GNUC__)
-#define DC_ATTR_FORMAT_PRINTF(a,b) __attribute__((format(printf, a, b)))
-#define DC_ATTR_UNUSED             __attribute__((unused))
+#if defined(__GNUC__) || defined(__clang__)
+#define DC_ATTR_FORMAT(fmt,a,b) __attribute__((format(fmt, a, b)))
+#define DC_ATTR_UNUSED          __attribute__((unused))
 #else
-#define DC_ATTR_FORMAT_PRINTF(a,b)
+#define DC_ATTR_FORMAT(fmt,a,b)
 #define DC_ATTR_UNUSED
+#endif
+
+#if defined(__MINGW32__) || defined(__MINGW64__)
+	#if defined(__clang__)
+		#define DC_FORMAT_PRINTF printf
+	#elif defined(_UCRT) || __USE_MINGW_ANSI_STDIO
+		#define DC_FORMAT_PRINTF gnu_printf
+	#else
+		#define DC_FORMAT_PRINTF ms_printf
+	#endif
+#else
+	#define DC_FORMAT_PRINTF printf
 #endif
 
 #ifdef _WIN32
@@ -63,8 +75,8 @@ int dc_platform_sleep(unsigned int milliseconds);
  * A wrapper for the vsnprintf function, which will always null terminate the
  * string and returns a negative value if the destination buffer is too small.
  */
-int dc_platform_snprintf (char *str, size_t size, const char *format, ...) DC_ATTR_FORMAT_PRINTF(3, 4);
-int dc_platform_vsnprintf (char *str, size_t size, const char *format, va_list ap) DC_ATTR_FORMAT_PRINTF(3, 0);
+int dc_platform_snprintf (char *str, size_t size, const char *format, ...) DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 3, 4);
+int dc_platform_vsnprintf (char *str, size_t size, const char *format, va_list ap) DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 3, 0);
 
 #ifdef __cplusplus
 }

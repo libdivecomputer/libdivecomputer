@@ -38,16 +38,28 @@ extern "C" {
 #define FUNCTION __FUNCTION__
 #endif
 
-#if defined(__GNUC__)
-#define ATTR_FORMAT_PRINTF(a,b) __attribute__((format(printf, a, b)))
+#if defined(__GNUC__) || defined(__clang__)
+#define DC_ATTR_FORMAT(fmt,a,b) __attribute__((format(fmt, a, b)))
 #else
-#define ATTR_FORMAT_PRINTF(a,b)
+#define DC_ATTR_FORMAT(fmt,a,b)
+#endif
+
+#if defined(__MINGW32__) || defined(__MINGW64__)
+	#if defined(__clang__)
+		#define DC_FORMAT_PRINTF printf
+	#elif defined(_UCRT) || __USE_MINGW_ANSI_STDIO
+		#define DC_FORMAT_PRINTF gnu_printf
+	#else
+		#define DC_FORMAT_PRINTF ms_printf
+	#endif
+#else
+	#define DC_FORMAT_PRINTF printf
 #endif
 
 #define WARNING(expr) message("WARNING: %s [in %s:%d (%s)]\n", expr, __FILE__, __LINE__, FUNCTION)
 #define ERROR(expr)   message("ERROR: %s [in %s:%d (%s)]\n", expr, __FILE__, __LINE__, FUNCTION)
 
-int message (const char* fmt, ...) ATTR_FORMAT_PRINTF(1, 2);
+int message (const char* fmt, ...) DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 1, 2);
 
 void message_set_logfile (const char* filename);
 

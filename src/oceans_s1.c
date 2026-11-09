@@ -366,7 +366,7 @@ oceans_s1_xmodem_recv (oceans_s1_device_t *device, dc_buffer_t *buffer)
 	return DC_STATUS_SUCCESS;
 }
 
-static dc_status_t DC_ATTR_FORMAT_PRINTF(6, 7)
+static dc_status_t DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 6, 7)
 oceans_s1_transfer (oceans_s1_device_t *device, dc_buffer_t *buffer, char data[], size_t size, const char *cmd, const char *params, ...)
 {
 	dc_status_t status = DC_STATUS_SUCCESS;
