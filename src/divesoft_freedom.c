@@ -153,7 +153,7 @@ divesoft_freedom_recv (divesoft_freedom_device_t *device, dc_event_progress_t *p
 		HEXDUMP (abstract->context, DC_LOGLEVEL_DEBUG, "rcv", packet, len);
 
 		if (len < 8) {
-			ERROR (abstract->context, "Unexpected packet length (" DC_PRINTF_SIZE ").", len);
+			ERROR (abstract->context, "Unexpected packet length (" DC_FORMAT_SIZE ").", len);
 			return DC_STATUS_PROTOCOL;
 		}
 
@@ -174,7 +174,7 @@ divesoft_freedom_recv (divesoft_freedom_device_t *device, dc_event_progress_t *p
 		}
 
 		if (length != len - 8) {
-			ERROR (abstract->context, "Unexpected packet length (%u " DC_PRINTF_SIZE ").", length, len - 8);
+			ERROR (abstract->context, "Unexpected packet length (%u " DC_FORMAT_SIZE ").", length, len - 8);
 			return DC_STATUS_PROTOCOL;
 		}
 
@@ -275,7 +275,7 @@ divesoft_freedom_download (divesoft_freedom_device_t *device, message_t cmd, con
 
 	size_t length = dc_buffer_get_size (buffer);
 	if (length != rsize) {
-		ERROR (abstract->context, "Unexpected response length (" DC_PRINTF_SIZE " " DC_PRINTF_SIZE ").", length, rsize);
+		ERROR (abstract->context, "Unexpected response length (" DC_FORMAT_SIZE " " DC_FORMAT_SIZE ").", length, rsize);
 		status =  DC_STATUS_PROTOCOL;
 		goto error_free;
 	}

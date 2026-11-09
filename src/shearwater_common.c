@@ -279,7 +279,7 @@ shearwater_common_slip_read (shearwater_common_device_t *device, unsigned char d
 		size_t offset = 0;
 		if (header) {
 			if (transferred < 2) {
-				ERROR (device->base.context, "Invalid packet length (" DC_PRINTF_SIZE ").", transferred);
+				ERROR (device->base.context, "Invalid packet length (" DC_FORMAT_SIZE ").", transferred);
 				return DC_STATUS_PROTOCOL;
 			}
 

@@ -272,7 +272,7 @@ oceans_s1_xmodem_packet (oceans_s1_device_t *device, unsigned char seq, unsigned
 	}
 
 	if (nbytes < 1) {
-		ERROR (device->base.context, "Unexpected packet length (" DC_PRINTF_SIZE ").", nbytes);
+		ERROR (device->base.context, "Unexpected packet length (" DC_FORMAT_SIZE ").", nbytes);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -281,7 +281,7 @@ oceans_s1_xmodem_packet (oceans_s1_device_t *device, unsigned char seq, unsigned
 	}
 
 	if (nbytes < 3) {
-		ERROR (device->base.context, "Unexpected packet length (" DC_PRINTF_SIZE ").", nbytes);
+		ERROR (device->base.context, "Unexpected packet length (" DC_FORMAT_SIZE ").", nbytes);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -471,13 +471,13 @@ oceans_s1_transfer (oceans_s1_device_t *device, dc_buffer_t *buffer, char data[]
 		size_t len = nbytes - (line - buf);
 		if (size) {
 			if (len + 1 > size) {
-				ERROR (device->base.context, "Unexpected packet length (" DC_PRINTF_SIZE ").", len);
+				ERROR (device->base.context, "Unexpected packet length (" DC_FORMAT_SIZE ").", len);
 				return DC_STATUS_PROTOCOL;
 			}
 			memcpy (data, line, len + 1);
 		} else {
 			if (len != 0) {
-				ERROR (device->base.context, "Unexpected packet length (" DC_PRINTF_SIZE ").", len);
+				ERROR (device->base.context, "Unexpected packet length (" DC_FORMAT_SIZE ").", len);
 				return DC_STATUS_PROTOCOL;
 			}
 		}

@@ -49,13 +49,40 @@ extern "C" {
 	#define DC_FORMAT_PRINTF printf
 #endif
 
-#ifdef _WIN32
-#define DC_PRINTF_SIZE "%Iu"
-#define DC_FORMAT_INT64 "%I64d"
+#if defined(__MINGW32__) || defined(__MINGW64__)
+	#if defined(_UCRT) || __USE_MINGW_ANSI_STDIO
+		#define DC_FORMAT_MODIFIER_I64  "ll"
+		#define DC_FORMAT_MODIFIER_SIZE "z"
+	#else
+		/* Using msvcrt runtime */
+		#define DC_FORMAT_MODIFIER_I64  "I64"
+		#if defined(_WIN64)
+			#define DC_FORMAT_MODIFIER_SIZE "I64"
+		#else
+			#define DC_FORMAT_MODIFIER_SIZE "l"
+		#endif
+	#endif
+#elif defined(_MSC_VER)
+	#if _MSC_VER >= 1900
+		#define DC_FORMAT_MODIFIER_I64  "ll"
+		#define DC_FORMAT_MODIFIER_SIZE "z"
+	#else
+		/* MSVC 2013 and older */
+		#define DC_FORMAT_MODIFIER_I64  "I64"
+		#if defined(_WIN64)
+			#define DC_FORMAT_MODIFIER_SIZE "I64"
+		#else
+			#define DC_FORMAT_MODIFIER_SIZE "l"
+		#endif
+	#endif
 #else
-#define DC_PRINTF_SIZE "%zu"
-#define DC_FORMAT_INT64 "%lld"
+	#define DC_FORMAT_MODIFIER_I64  "ll"
+	#define DC_FORMAT_MODIFIER_SIZE "z"
 #endif
+
+#define DC_FORMAT_INT64  "%" DC_FORMAT_MODIFIER_I64  "i"
+#define DC_FORMAT_UINT64 "%" DC_FORMAT_MODIFIER_I64  "u"
+#define DC_FORMAT_SIZE   "%" DC_FORMAT_MODIFIER_SIZE "u"
 
 #ifdef _MSC_VER
 #define strcasecmp _stricmp
