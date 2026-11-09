@@ -41,11 +41,7 @@ extern "C" {
 /**
  * Bluetooth address (48 bits).
  */
-#if defined (_WIN32) && !defined (__GNUC__)
-typedef unsigned __int64 dc_bluetooth_address_t;
-#else
 typedef unsigned long long dc_bluetooth_address_t;
-#endif
 
 /**
  * Convert a bluetooth address to a string.
