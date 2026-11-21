@@ -466,13 +466,51 @@ struct sample_data {
 
 	/* We gather up deco and cylinder pressure information */
 	int gasnr;
-	int tts, ndl;
-	double ceiling;
+	unsigned int deco_state;
+	unsigned int deco_complete;
+	unsigned int deco_ceiling;
+	unsigned int deco_tts;
+	int deco_ndl;
 };
+
+static void
+sample_deco(struct sample_data *info)
+{
+	dc_sample_value_t sample = {0};
+
+	if (!info->deco_complete)
+		return;
+
+	if (info->deco_state & (1 << DC_DECO_DEEPSTOP)) {
+		sample.deco.type = DC_DECO_DEEPSTOP;
+	} else if (info->deco_state & (1 << DC_DECO_DECOSTOP)) {
+		sample.deco.type = DC_DECO_DECOSTOP;
+	} else if (info->deco_state & (1 << DC_DECO_SAFETYSTOP)) {
+		sample.deco.type = DC_DECO_SAFETYSTOP;
+	} else {
+		sample.deco.type = DC_DECO_NDL;
+	}
+	if (sample.deco.type != DC_DECO_NDL) {
+		sample.deco.time = 0;
+		sample.deco.depth = info->deco_ceiling != 0xFFFF ?
+			info->deco_ceiling / 100.0 : 0;
+	} else {
+		sample.deco.time = info->deco_ndl >= 0 ?
+			info->deco_ndl : 0;
+		sample.deco.depth = 0;
+	}
+	sample.deco.tts = info->deco_tts != 0xFFFF ?
+		info->deco_tts : 0;
+	if (info->callback) info->callback (DC_SAMPLE_DECO, &sample, info->userdata);
+}
 
 static void sample_time(struct sample_data *info, unsigned short time_delta)
 {
 	dc_sample_value_t sample = {0};
+
+	if (info->time) {
+		sample_deco (info);
+	}
 
 	info->time += time_delta;
 	sample.time = info->time;
@@ -503,28 +541,19 @@ static void sample_temp(struct sample_data *info, short temp)
 
 static void sample_ndl(struct sample_data *info, short ndl)
 {
-	dc_sample_value_t sample = {0};
-
-	info->ndl = ndl;
-	if (ndl < 0)
-		return;
-
-	sample.deco.type = DC_DECO_NDL;
-	sample.deco.time = ndl;
-	sample.deco.tts = 0;
-	if (info->callback) info->callback(DC_SAMPLE_DECO, &sample, info->userdata);
+	info->deco_ndl = ndl;
+	info->deco_complete = 1;
 }
 
 static void sample_tts(struct sample_data *info, unsigned short tts)
 {
-	if (tts != 0xffff)
-		info->tts = tts;
+	info->deco_tts = tts;
 }
 
 static void sample_ceiling(struct sample_data *info, unsigned short ceiling)
 {
-	if (ceiling != 0xffff)
-		info->ceiling = ceiling / 100.0;
+	info->deco_ceiling = ceiling;
+	info->deco_complete = 1;
 }
 
 static void sample_heading(struct sample_data *info, unsigned short heading)
@@ -719,10 +748,10 @@ static void sample_event_notify_value(const struct type_desc *desc, struct sampl
 		{"Deco",               SAMPLE_EVENT_NONE},
 		{"Deco Window",        SAMPLE_EVENT_NONE},
 		{"Safety Stop Ahead",  SAMPLE_EVENT_NONE},
-		{"Safety Stop",        SAMPLE_EVENT_SAFETYSTOP},
+		{"Safety Stop",        SAMPLE_EVENT_NONE},
 		{"Safety Stop Broken", SAMPLE_EVENT_CEILING_SAFETYSTOP},
 		{"Deep Stop Ahead",    SAMPLE_EVENT_NONE},
-		{"Deep Stop",          SAMPLE_EVENT_DEEPSTOP},
+		{"Deep Stop",          SAMPLE_EVENT_NONE},
 		{"Dive Time",          SAMPLE_EVENT_DIVETIME},
 		{"Gas Available",      SAMPLE_EVENT_NONE},
 		{"SetPoint Switch",    SAMPLE_EVENT_NONE},
@@ -736,6 +765,26 @@ static void sample_event_notify_value(const struct type_desc *desc, struct sampl
 	name = info->notify_type;
 	if (!name)
 		return;
+
+	dc_deco_type_t deco = DC_DECO_NDL;
+	if (!strcmp(name, "Safety Stop")) {
+		deco = DC_DECO_SAFETYSTOP;
+	} else if (!strcmp(name, "Deco")) {
+		deco = DC_DECO_DECOSTOP;
+	} else if (!strcmp(name, "Deep Stop")) {
+		deco = DC_DECO_DEEPSTOP;
+	}
+	if (deco != DC_DECO_NDL) {
+		if (value) {
+			info->deco_state |= 1 << deco;
+		} else {
+			info->deco_state &= ~(1 << deco);
+		}
+		info->deco_complete = 0;
+		info->deco_ceiling = 0;
+		info->deco_ndl = 0;
+		info->deco_tts = 0;
+	}
 
 	sample.event.type = lookup_event(name, notifications, C_ARRAY_SIZE(notifications));
 	if (sample.event.type == SAMPLE_EVENT_NONE)
@@ -757,7 +806,7 @@ static void sample_event_warning_value(const struct type_desc *desc, struct samp
 	static const eon_event_t warnings[] = {
 		{"ICD Penalty",           SAMPLE_EVENT_NONE},
 		{"Deep Stop Penalty",     SAMPLE_EVENT_VIOLATION},
-		{"Mandatory Safety Stop", SAMPLE_EVENT_SAFETYSTOP_MANDATORY},
+		{"Mandatory Safety Stop", SAMPLE_EVENT_NONE},
 		{"OTU250",                SAMPLE_EVENT_NONE},
 		{"OTU300",                SAMPLE_EVENT_NONE},
 		{"CNS80%",                SAMPLE_EVENT_NONE},
@@ -975,10 +1024,6 @@ static int traverse_samples(unsigned short type, const struct type_desc *desc, c
 	if (desc->size > len)
 		ERROR(eon->base.context, "Got %d bytes of data for '%s' that wants %d bytes", len, desc->desc, desc->size);
 
-	info->ndl = -1;
-	info->tts = 0;
-	info->ceiling = 0.0;
-
 	for (i = 0; i < EON_MAX_GROUP; i++) {
 		unsigned int bytes = handle_sample_type(desc, info, desc->type[i], data);
 
@@ -991,16 +1036,6 @@ static int traverse_samples(unsigned short type, const struct type_desc *desc, c
 		data += bytes;
 		len -= bytes;
 		used += bytes;
-	}
-
-	if (info->ndl < 0 && (info->tts || info->ceiling)) {
-		dc_sample_value_t sample = {0};
-
-		sample.deco.type = DC_DECO_DECOSTOP;
-		sample.deco.time = 0;
-		sample.deco.depth = info->ceiling;
-		sample.deco.tts = info->tts;
-		if (info->callback) info->callback(DC_SAMPLE_DECO, &sample, info->userdata);
 	}
 
 	// Warn if there are left-over bytes for something we did use part of
@@ -1016,6 +1051,10 @@ suunto_eonsteel_parser_samples_foreach(dc_parser_t *abstract, dc_sample_callback
 	struct sample_data data = { eon, callback, userdata, 0 };
 
 	traverse_data(eon, traverse_samples, &data);
+
+	if (data.time) {
+		sample_deco (&data);
+	}
 
 	free(data.state_type);
 	free(data.notify_type);

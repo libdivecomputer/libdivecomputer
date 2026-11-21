@@ -303,7 +303,12 @@ suunto_eon_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t c
 				sample.event.type = SAMPLE_EVENT_SURFACE;
 				break;
 			case 0x7e: // Deco, ASC
-				sample.event.type = SAMPLE_EVENT_DECOSTOP;
+				sample.deco.type = DC_DECO_DECOSTOP;
+				sample.deco.time = 0;
+				sample.deco.depth = 0;
+				sample.deco.tts = 0;
+				if (callback) callback (DC_SAMPLE_DECO, &sample, userdata);
+				sample.event.type = SAMPLE_EVENT_NONE;
 				break;
 			case 0x7f: // Ceiling, ERR
 				sample.event.type = SAMPLE_EVENT_CEILING;
