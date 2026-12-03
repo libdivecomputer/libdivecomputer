@@ -219,7 +219,7 @@ oceanic_veo250_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback
 		if (callback) callback (DC_SAMPLE_TIME, &sample, userdata);
 
 		// Vendor specific data
-		sample.vendor.type = SAMPLE_VENDOR_OCEANIC_VEO250;
+		sample.vendor.type = 0;
 		sample.vendor.size = PAGESIZE / 2;
 		sample.vendor.data = data + offset;
 		if (callback) callback (DC_SAMPLE_VENDOR, &sample, userdata);

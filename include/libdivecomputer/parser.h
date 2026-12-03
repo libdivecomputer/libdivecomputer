@@ -106,15 +106,6 @@ typedef enum parser_sample_flags_t {
 	SAMPLE_FLAGS_END = (1 << 1)
 } parser_sample_flags_t;
 
-typedef enum parser_sample_vendor_t {
-	SAMPLE_VENDOR_NONE,
-	SAMPLE_VENDOR_UWATEC_ALADIN,
-	SAMPLE_VENDOR_UWATEC_SMART,
-	SAMPLE_VENDOR_OCEANIC_VTPRO,
-	SAMPLE_VENDOR_OCEANIC_VEO250,
-	SAMPLE_VENDOR_OCEANIC_ATOM2
-} parser_sample_vendor_t;
-
 typedef enum dc_water_t {
 	DC_WATER_FRESH,
 	DC_WATER_SALT

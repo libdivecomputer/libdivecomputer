@@ -302,7 +302,7 @@ uwatec_memomouse_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callba
 		}
 
 		if (time % 60 == 0) {
-			sample.vendor.type = SAMPLE_VENDOR_UWATEC_ALADIN;
+			sample.vendor.type = 0;
 			sample.vendor.size = 0;
 			sample.vendor.data = data + offset;
 

@@ -682,7 +682,7 @@ oceanic_atom2_parser_vendor (oceanic_atom2_parser_t *parser, const unsigned char
 		}
 
 		// Vendor specific data
-		sample.vendor.type = SAMPLE_VENDOR_OCEANIC_ATOM2;
+		sample.vendor.type = 0;
 		sample.vendor.size = length;
 		sample.vendor.data = data + offset;
 		if (callback) callback (DC_SAMPLE_VENDOR, &sample, userdata);
