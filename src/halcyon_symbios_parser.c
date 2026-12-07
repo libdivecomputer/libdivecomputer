@@ -77,6 +77,7 @@
 #define ISDILUENT(id) ((id) >= 5)
 
 #define TRANSMITTER_ID (1u << 16)
+#define INVALIDATED_ID (1u << 16)
 
 typedef struct halcyon_symbios_gasmix_t {
 	unsigned int id;
@@ -684,11 +685,14 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 				if (idx < ngasmixes) {
 					if (gasmix[idx].oxygen != o2 ||
 						gasmix[idx].helium != he) {
-						ERROR (abstract->context, "Gas mix %u changed (%u/%u -> %u/%u).",
-							gasmix[idx].id,
-							gasmix[idx].oxygen, gasmix[idx].helium,
-							o2, he);
-						return DC_STATUS_DATAFORMAT;
+						// Invalidate the original gas mix.
+						gasmix[idx].id |= INVALIDATED_ID;
+
+						// Try to re-use a previously invalidated gasmix if available.
+						idx = halcyon_symbios_gasmix_find2 (gasmix, ngasmixes, id | INVALIDATED_ID, o2, he);
+						if (idx < ngasmixes) {
+							gasmix[idx].id &= ~INVALIDATED_ID;
+						}
 					}
 					repeated = 1;
 				}
