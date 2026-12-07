@@ -80,6 +80,7 @@ typedef struct halcyon_symbios_gasmix_t {
 	unsigned int id;
 	unsigned int oxygen;
 	unsigned int helium;
+	unsigned int enabled;
 } halcyon_symbios_gasmix_t;
 
 typedef struct halcyon_symbios_tank_t {
@@ -125,6 +126,18 @@ static const dc_parser_vtable_t halcyon_symbios_parser_vtable = {
 	NULL /* destroy */
 };
 
+static unsigned int
+halcyon_symbios_gasmix_find (const halcyon_symbios_gasmix_t gasmix[], unsigned int ngasmixes, unsigned int id)
+{
+	unsigned int i = 0;
+	while (i < ngasmixes) {
+		if (gasmix[i].id == id)
+			break;
+		i++;
+	}
+	return i;
+}
+
 dc_status_t
 halcyon_symbios_parser_create (dc_parser_t **out, dc_context_t *context, const unsigned char data[], size_t size)
 {
@@ -154,8 +167,10 @@ halcyon_symbios_parser_create (dc_parser_t **out, dc_context_t *context, const u
 	parser->ngasmixes = 0;
 	parser->ntanks = 0;
 	for (unsigned int i = 0; i < NGASMIXES; ++i) {
+		parser->gasmix[i].id = 0;
 		parser->gasmix[i].oxygen = 0;
 		parser->gasmix[i].helium = 0;
+		parser->gasmix[i].enabled = 0;
 	}
 	for (unsigned int i = 0; i < NTANKS; ++i) {
 		parser->tank[i].id = 0;
@@ -339,6 +354,8 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 	unsigned int ngasmixes = 0;
 	unsigned int ntanks = 0;
 	halcyon_symbios_gasmix_t gasmix[NGASMIXES] = {0};
+	unsigned int ngasconfig = 0;
+	halcyon_symbios_gasmix_t gasconfig[NGASMIXES] = {0};
 	halcyon_symbios_tank_t tank[NTANKS] = {0};
 	unsigned int gasmix_id_previous = UNDEFINED;
 	unsigned int gasmix_idx = DC_GASMIX_UNKNOWN;
@@ -349,7 +366,6 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 
 	unsigned int have_time = 0;
 	unsigned int have_depth = 0;
-	unsigned int have_gasmix = 0;
 
 	unsigned int time = 0;
 	unsigned int offset = 0;
@@ -445,6 +461,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 				gasmix[ngasmixes].id = id;
 				gasmix[ngasmixes].oxygen = o2;
 				gasmix[ngasmixes].helium = he;
+				gasmix[ngasmixes].enabled = 1;
 				ngasmixes++;
 			}
 			sample.gasmix = idx;
@@ -469,16 +486,22 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int transmitter = array_uint16_le (data + offset + 8);
 			dc_usage_t usage = DC_USAGE_NONE;
 
-			if (have_gasmix && gasmix_id_previous != gas_id) {
-				unsigned int idx = 0;
-				while (idx < ngasmixes) {
-					if (gas_id == gasmix[idx].id)
-						break;
-					idx++;
-				}
+			if (ngasconfig && gasmix_id_previous != gas_id) {
+				// Find the active gas mix index and fallback to enabling
+				// an initially disabled gas mix.
+				unsigned int idx = halcyon_symbios_gasmix_find (gasmix, ngasmixes, gas_id);
 				if (idx >= ngasmixes) {
-					ERROR (abstract->context, "Invalid gas mix id (%u).", gas_id);
-					return DC_STATUS_DATAFORMAT;
+					unsigned int cfg = halcyon_symbios_gasmix_find (gasconfig, ngasconfig, gas_id);
+					if (cfg >= ngasconfig) {
+						ERROR (abstract->context, "Invalid gas mix id (%u).", gas_id);
+						return DC_STATUS_DATAFORMAT;
+					}
+					if (ngasmixes >= NGASMIXES) {
+						ERROR (abstract->context, "Maximum number of gas mixes reached.");
+						return DC_STATUS_NOMEMORY;
+					}
+					gasmix[ngasmixes] = gasconfig[cfg];
+					ngasmixes++;
 				}
 				sample.gasmix = idx;
 				if (callback) callback(DC_SAMPLE_GASMIX, &sample, userdata);
@@ -633,31 +656,51 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int id = data[offset + 2];
 			unsigned int o2 = data[offset + 3];
 			unsigned int he = data[offset + 4];
+			unsigned int enabled = data[offset + 5];
 			if (o2 != 0 || he != 0) {
-				unsigned int idx = 0;
-				while (idx < ngasmixes) {
-					if (id == gasmix[idx].id)
-						break;
-					idx++;
-				}
-				if (idx >= ngasmixes) {
-					if (ngasmixes >= NGASMIXES) {
+				// All configured gas mixes are (temporarily) stored, because
+				// they can always get enabled later during the dive. Only the
+				// enabled gas mixes are immediately reported.
+				unsigned int cfg = halcyon_symbios_gasmix_find (gasconfig, ngasconfig, id);
+				if (cfg >= ngasconfig) {
+					if (ngasconfig >= NGASMIXES) {
 						ERROR (abstract->context, "Maximum number of gas mixes reached.");
 						return DC_STATUS_NOMEMORY;
 					}
-					gasmix[ngasmixes].id = id;
-					gasmix[ngasmixes].oxygen = o2;
-					gasmix[ngasmixes].helium = he;
-					ngasmixes++;
-					have_gasmix = 1;
+					gasconfig[ngasconfig].id = id;
+					gasconfig[ngasconfig].oxygen = o2;
+					gasconfig[ngasconfig].helium = he;
+					gasconfig[ngasconfig].enabled = enabled;
+					ngasconfig++;
+
+					if (enabled) {
+						if (ngasmixes >= NGASMIXES) {
+							ERROR (abstract->context, "Maximum number of gas mixes reached.");
+							return DC_STATUS_NOMEMORY;
+						}
+						gasmix[ngasmixes] = gasconfig[ngasconfig - 1];
+						ngasmixes++;
+					}
 				} else {
-					if (gasmix[idx].oxygen != o2 ||
-						gasmix[idx].helium != he) {
+					if (gasconfig[cfg].oxygen != o2 ||
+						gasconfig[cfg].helium != he) {
 						ERROR (abstract->context, "Gas mix %u changed (%u/%u -> %u/%u).",
-							gasmix[idx].id,
-							gasmix[idx].oxygen, gasmix[idx].helium,
+							gasconfig[cfg].id,
+							gasconfig[cfg].oxygen, gasconfig[cfg].helium,
 							o2, he);
 						return DC_STATUS_DATAFORMAT;
+					}
+
+					// Find the active gas mix index and fallback to enabling
+					// an initially disabled gas mix.
+					unsigned int idx = halcyon_symbios_gasmix_find (gasmix, ngasmixes, id);
+					if (idx >= ngasmixes) {
+						if (ngasmixes >= NGASMIXES) {
+							ERROR (abstract->context, "Maximum number of gas mixes reached.");
+							return DC_STATUS_NOMEMORY;
+						}
+						gasmix[ngasmixes] = gasconfig[cfg];
+						ngasmixes++;
 					}
 
 					sample.gasmix = idx;
