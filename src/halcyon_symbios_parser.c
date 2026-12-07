@@ -130,11 +130,38 @@ static const dc_parser_vtable_t halcyon_symbios_parser_vtable = {
 };
 
 static unsigned int
+halcyon_symbios_tank_find (const halcyon_symbios_tank_t tank[], unsigned int ntanks, unsigned int id, dc_usage_t usage)
+{
+	unsigned int i = 0;
+	while (i < ntanks) {
+		if (tank[i].id == id &&
+			tank[i].usage == usage)
+			break;
+		i++;
+	}
+	return i;
+}
+
+static unsigned int
 halcyon_symbios_gasmix_find (const halcyon_symbios_gasmix_t gasmix[], unsigned int ngasmixes, unsigned int id)
 {
 	unsigned int i = 0;
 	while (i < ngasmixes) {
 		if (gasmix[i].id == id)
+			break;
+		i++;
+	}
+	return i;
+}
+
+static unsigned int
+halcyon_symbios_gasmix_find2 (const halcyon_symbios_gasmix_t gasmix[], unsigned int ngasmixes, unsigned int id, unsigned int oxygen, unsigned int helium)
+{
+	unsigned int i = 0;
+	while (i < ngasmixes) {
+		if (gasmix[i].id == id &&
+			gasmix[i].oxygen == oxygen &&
+			gasmix[i].helium == helium)
 			break;
 		i++;
 	}
@@ -449,14 +476,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int o2 = data[offset + 2];
 			unsigned int he = data[offset + 3];
 
-			unsigned int idx = 0;
-			while (idx < ngasmixes) {
-				if (id == gasmix[idx].id &&
-					o2 == gasmix[idx].oxygen &&
-					he == gasmix[idx].helium)
-					break;
-				idx++;
-			}
+			unsigned int idx = halcyon_symbios_gasmix_find2 (gasmix, ngasmixes, id, o2, he);
 			if (idx >= ngasmixes) {
 				if (ngasmixes >= NGASMIXES) {
 					ERROR (abstract->context, "Maximum number of gas mixes reached.");
@@ -517,13 +537,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			if (tank_id_previous != transmitter ||
 				tank_usage_previous != usage) {
 				// Find the tank in the list.
-				unsigned int idx = 0;
-				while (idx < ntanks) {
-					if (tank[idx].id == transmitter &&
-						tank[idx].usage == usage)
-						break;
-					idx++;
-				}
+				unsigned int idx = halcyon_symbios_tank_find (tank, ntanks, transmitter, usage);
 
 				// Add a new tank if necessary.
 				if (idx >= ntanks) {
@@ -620,13 +634,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			if (tank_id_previous != serial ||
 				tank_usage_previous != usage) {
 				// Find the tank in the list.
-				unsigned int idx = 0;
-				while (idx < ntanks) {
-					if (tank[idx].id == serial &&
-						tank[idx].usage == usage)
-						break;
-					idx++;
-				}
+				unsigned int idx = halcyon_symbios_tank_find (tank, ntanks, serial, usage);
 
 				// Add a new tank if necessary.
 				if (idx >= ntanks) {
@@ -722,13 +730,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			if (tank_id_previous != id ||
 				tank_usage_previous != usage) {
 				// Find the tank in the list.
-				unsigned int idx = 0;
-				while (idx < ntanks) {
-					if (tank[idx].id == id &&
-						tank[idx].usage == usage)
-						break;
-					idx++;
-				}
+				unsigned int idx = halcyon_symbios_tank_find (tank, ntanks, id, usage);
 
 				// Add a new tank if necessary.
 				if (idx >= ntanks) {
