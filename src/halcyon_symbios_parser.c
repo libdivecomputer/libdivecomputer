@@ -662,7 +662,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int o2 = data[offset + 3];
 			unsigned int he = data[offset + 4];
 			unsigned int enabled = data[offset + 5];
-			if (o2 != 0 || he != 0) {
+			if ((o2 != 0 || he != 0) && (!ISDILUENT(id) || divemode == CCR || divemode == CCR_FSP)) {
 				// All configured gas mixes are (temporarily) stored, because
 				// they can always get enabled later during the dive. Only the
 				// enabled gas mixes are immediately reported.
