@@ -372,7 +372,7 @@ shearwater_petrel_device_timesync (dc_device_t *abstract, const dc_datetime_t *d
 		return status;
 	}
 
-	if (model == TERIC) {
+	if (model == TERIC || model == TERN || model == PERDIX3) {
 		return shearwater_common_timesync_utc (device, datetime);
 	} else {
 		return shearwater_common_timesync_local (device, datetime);

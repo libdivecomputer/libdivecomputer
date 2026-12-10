@@ -26,6 +26,7 @@
 
 #include "shearwater_predator.h"
 #include "shearwater_petrel.h"
+#include "shearwater_common.h"
 #include "context-private.h"
 #include "parser-private.h"
 #include "platform.h"
@@ -102,10 +103,6 @@
 #define NFIXED    10
 #define NTANKS    6
 #define NRECORDS  10
-
-#define PREDATOR 2
-#define PETREL   3
-#define TERIC    8
 
 #define GNSS_NOSAT    0
 #define GNSS_NOFIX    1
@@ -326,7 +323,8 @@ shearwater_predator_parser_get_datetime (dc_parser_t *abstract, dc_datetime_t *d
 	if (!dc_datetime_gmtime (datetime, ticks))
 		return DC_STATUS_DATAFORMAT;
 
-	if (parser->model == TERIC && parser->logversion >= 9 && parser->opening[5] != UNDEFINED) {
+	if ((parser->model == TERIC || parser->model == TERN || parser->model == PERDIX3) &&
+		parser->logversion >= 9 && parser->opening[5] != UNDEFINED) {
 		int utc_offset = (int) array_uint32_be (data + parser->opening[5] + 26);
 		int dst = data[parser->opening[5] + 30];
 		datetime->timezone = utc_offset * 60 + dst * 3600;
