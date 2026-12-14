@@ -168,6 +168,13 @@ halcyon_symbios_gasmix_find2 (const halcyon_symbios_gasmix_t gasmix[], unsigned 
 	return i;
 }
 
+static void
+halcyon_symbios_gasmix_move (halcyon_symbios_gasmix_t gasmix[], unsigned int idx, unsigned int count)
+{
+	unsigned int n = count - idx;
+	memmove (gasmix + idx + 1, gasmix + idx, n * sizeof(halcyon_symbios_gasmix_t));
+}
+
 dc_status_t
 halcyon_symbios_parser_create (dc_parser_t **out, dc_context_t *context, const unsigned char data[], size_t size)
 {
@@ -382,11 +389,9 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 	unsigned int atmospheric = UNDEFINED;
 	unsigned int gf_lo = UNDEFINED;
 	unsigned int gf_hi = UNDEFINED;
-	unsigned int ngasmixes = 0;
+	unsigned int ngasmixes = 0, nenabled = 0;
 	unsigned int ntanks = 0;
 	halcyon_symbios_gasmix_t gasmix[NGASMIXES] = {0};
-	unsigned int ngasconfig = 0;
-	halcyon_symbios_gasmix_t gasconfig[NGASMIXES] = {0};
 	halcyon_symbios_tank_t tank[NTANKS] = {0};
 	unsigned int gasmix_id_previous = UNDEFINED;
 	unsigned int gasmix_idx = DC_GASMIX_UNKNOWN;
@@ -397,6 +402,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 
 	unsigned int have_time = 0;
 	unsigned int have_depth = 0;
+	unsigned int have_gasmix = 0;
 
 	unsigned int time = 0;
 	unsigned int offset = 0;
@@ -476,17 +482,19 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int o2 = data[offset + 2];
 			unsigned int he = data[offset + 3];
 
-			unsigned int idx = halcyon_symbios_gasmix_find2 (gasmix, ngasmixes, id, o2, he);
-			if (idx >= ngasmixes) {
+			unsigned int idx = halcyon_symbios_gasmix_find2 (gasmix, nenabled, id, o2, he);
+			if (idx >= nenabled) {
 				if (ngasmixes >= NGASMIXES) {
 					ERROR (abstract->context, "Maximum number of gas mixes reached.");
 					return DC_STATUS_NOMEMORY;
 				}
-				gasmix[ngasmixes].id = id;
-				gasmix[ngasmixes].oxygen = o2;
-				gasmix[ngasmixes].helium = he;
-				gasmix[ngasmixes].enabled = 1;
-				gasmix[ngasmixes].usage = DC_USAGE_NONE;
+				halcyon_symbios_gasmix_move (gasmix, nenabled, ngasmixes);
+				gasmix[nenabled].id = id;
+				gasmix[nenabled].oxygen = o2;
+				gasmix[nenabled].helium = he;
+				gasmix[nenabled].enabled = 1;
+				gasmix[nenabled].usage = DC_USAGE_NONE;
+				nenabled++;
 				ngasmixes++;
 			}
 			sample.gasmix = idx;
@@ -511,23 +519,20 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int transmitter = array_uint16_le (data + offset + 8);
 			dc_usage_t usage = DC_USAGE_NONE;
 
-			if (ngasconfig && gasmix_id_previous != gas_id) {
+			if (have_gasmix && gasmix_id_previous != gas_id) {
 				// Find the active gas mix index and fallback to enabling
 				// an initially disabled gas mix.
 				unsigned int idx = halcyon_symbios_gasmix_find (gasmix, ngasmixes, gas_id);
 				if (idx >= ngasmixes) {
-					unsigned int cfg = halcyon_symbios_gasmix_find (gasconfig, ngasconfig, gas_id);
-					if (cfg >= ngasconfig) {
-						ERROR (abstract->context, "Invalid gas mix id (%u).", gas_id);
-						return DC_STATUS_DATAFORMAT;
-					}
-					if (ngasmixes >= NGASMIXES) {
-						ERROR (abstract->context, "Maximum number of gas mixes reached.");
-						return DC_STATUS_NOMEMORY;
-					}
-					gasmix[ngasmixes] = gasconfig[cfg];
-					ngasmixes++;
+					ERROR (abstract->context, "Invalid gas mix id (%u).", gas_id);
+					return DC_STATUS_DATAFORMAT;
+				} else if (idx >= nenabled) {
+					halcyon_symbios_gasmix_t tmp = gasmix[idx];
+					halcyon_symbios_gasmix_move (gasmix, nenabled, idx);
+					gasmix[nenabled] = tmp;
+					idx = nenabled++;
 				}
+
 				sample.gasmix = idx;
 				if (callback) callback(DC_SAMPLE_GASMIX, &sample, userdata);
 				gasmix_id_previous = gas_id;
@@ -674,52 +679,51 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 				// All configured gas mixes are (temporarily) stored, because
 				// they can always get enabled later during the dive. Only the
 				// enabled gas mixes are immediately reported.
-				unsigned int cfg = halcyon_symbios_gasmix_find (gasconfig, ngasconfig, id);
-				if (cfg >= ngasconfig) {
-					if (ngasconfig >= NGASMIXES) {
-						ERROR (abstract->context, "Maximum number of gas mixes reached.");
-						return DC_STATUS_NOMEMORY;
-					}
-					gasconfig[ngasconfig].id = id;
-					gasconfig[ngasconfig].oxygen = o2;
-					gasconfig[ngasconfig].helium = he;
-					gasconfig[ngasconfig].enabled = enabled;
-					gasconfig[ngasconfig].usage = ISDILUENT(id) ? DC_USAGE_DILUENT : DC_USAGE_NONE;
-					ngasconfig++;
-
-					if (enabled) {
-						if (ngasmixes >= NGASMIXES) {
-							ERROR (abstract->context, "Maximum number of gas mixes reached.");
-							return DC_STATUS_NOMEMORY;
-						}
-						gasmix[ngasmixes] = gasconfig[ngasconfig - 1];
-						ngasmixes++;
-					}
-				} else {
-					if (gasconfig[cfg].oxygen != o2 ||
-						gasconfig[cfg].helium != he) {
+				unsigned int repeated = 0;
+				unsigned int idx = halcyon_symbios_gasmix_find (gasmix, ngasmixes, id);
+				if (idx < ngasmixes) {
+					if (gasmix[idx].oxygen != o2 ||
+						gasmix[idx].helium != he) {
 						ERROR (abstract->context, "Gas mix %u changed (%u/%u -> %u/%u).",
-							gasconfig[cfg].id,
-							gasconfig[cfg].oxygen, gasconfig[cfg].helium,
+							gasmix[idx].id,
+							gasmix[idx].oxygen, gasmix[idx].helium,
 							o2, he);
 						return DC_STATUS_DATAFORMAT;
 					}
-
-					// Find the active gas mix index and fallback to enabling
-					// an initially disabled gas mix.
-					unsigned int idx = halcyon_symbios_gasmix_find (gasmix, ngasmixes, id);
-					if (idx >= ngasmixes) {
-						if (ngasmixes >= NGASMIXES) {
-							ERROR (abstract->context, "Maximum number of gas mixes reached.");
-							return DC_STATUS_NOMEMORY;
-						}
-						gasmix[ngasmixes] = gasconfig[cfg];
-						ngasmixes++;
+					repeated = 1;
+				}
+				if (idx >= ngasmixes) {
+					if (ngasmixes >= NGASMIXES) {
+						ERROR (abstract->context, "Maximum number of gas mixes reached.");
+						return DC_STATUS_NOMEMORY;
 					}
 
+					halcyon_symbios_gasmix_t tmp = {0};
+					tmp.id = id;
+					tmp.oxygen = o2;
+					tmp.helium = he;
+					tmp.enabled = enabled;
+					tmp.usage = ISDILUENT(id) ? DC_USAGE_DILUENT : DC_USAGE_NONE;
+
+					if (enabled || repeated) {
+						halcyon_symbios_gasmix_move (gasmix, nenabled, ngasmixes);
+						gasmix[nenabled] = tmp;
+						idx = nenabled++;
+					} else {
+						gasmix[ngasmixes] = tmp;
+					}
+					ngasmixes++;
+				} else if (idx >= nenabled) {
+					halcyon_symbios_gasmix_t tmp = gasmix[idx];
+					halcyon_symbios_gasmix_move (gasmix, nenabled, idx);
+					gasmix[nenabled] = tmp;
+					idx = nenabled++;
+				}
+				if (repeated) {
 					sample.gasmix = idx;
 					if (callback) callback(DC_SAMPLE_GASMIX, &sample, userdata);
 				}
+				have_gasmix = 1;
 			}
 		} else if (type == ID_TANK_TRANSMITTER) {
 			unsigned int id = data[offset + 2] | TRANSMITTER_ID;
@@ -790,7 +794,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 	parser->atmospheric = atmospheric;
 	parser->gf_lo = gf_lo;
 	parser->gf_hi = gf_hi;
-	parser->ngasmixes = ngasmixes;
+	parser->ngasmixes = nenabled;
 	parser->ntanks = ntanks;
 	for (unsigned int i = 0; i < NGASMIXES; ++i) {
 		parser->gasmix[i] = gasmix[i];
