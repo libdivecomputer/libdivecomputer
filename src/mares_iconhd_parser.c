@@ -1062,6 +1062,11 @@ mares_genius_foreach (dc_parser_t *abstract, dc_sample_callback_t callback, void
 	// Skip the dive header.
 	unsigned int offset = parser->headersize;
 
+	// A dive without profile data has no samples.
+	if (offset == size) {
+		return DC_STATUS_SUCCESS;
+	}
+
 	if (offset + 4 > size) {
 		ERROR (abstract->context, "Buffer overflow detected!");
 		return DC_STATUS_DATAFORMAT;
