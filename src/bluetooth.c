@@ -54,11 +54,7 @@
 #include "platform.h"
 #include "array.h"
 
-#ifdef _WIN32
-#define DC_ADDRESS_FORMAT "%012I64X"
-#else
-#define DC_ADDRESS_FORMAT "%012llX"
-#endif
+#define DC_FORMAT_BTADDR "%012" DC_FORMAT_MODIFIER_I64 "X"
 
 #define MAX_DEVICES 255
 #define MAX_PERIODS 8
@@ -450,7 +446,7 @@ dc_bluetooth_iterator_next (dc_iterator_t *abstract, void *out)
 		buf[sizeof(buf) - 1] = '\0';
 #endif
 
-		INFO (abstract->context, "Discover: address=" DC_ADDRESS_FORMAT ", name=%s",
+		INFO (abstract->context, "Discover: address=" DC_FORMAT_BTADDR ", name=%s",
 			address, name ? name : "");
 
 		if (!dc_descriptor_filter (iterator->descriptor, DC_TRANSPORT_BLUETOOTH, name)) {
@@ -508,7 +504,7 @@ dc_bluetooth_open (dc_iostream_t **out, dc_context_t *context, dc_bluetooth_addr
 	if (out == NULL)
 		return DC_STATUS_INVALIDARGS;
 
-	INFO (context, "Open: address=" DC_ADDRESS_FORMAT ", port=%u", address, port);
+	INFO (context, "Open: address=" DC_FORMAT_BTADDR ", port=%u", address, port);
 
 	// Allocate memory.
 	device = (dc_socket_t *) dc_iostream_allocate (context, &dc_bluetooth_vtable, DC_TRANSPORT_BLUETOOTH);

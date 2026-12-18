@@ -186,7 +186,7 @@ deepblu_cosmiq_recv_line (deepblu_cosmiq_device_t *device, unsigned char data[],
 
 	// Verify the expected number of bytes.
 	if (nbytes > size) {
-		ERROR (device->base.context, "Unexpected number of bytes received (" DC_PRINTF_SIZE " " DC_PRINTF_SIZE ").", nbytes, size);
+		ERROR (device->base.context, "Unexpected number of bytes received (" DC_FORMAT_SIZE " " DC_FORMAT_SIZE ").", nbytes, size);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -213,7 +213,7 @@ deepblu_cosmiq_recv (deepblu_cosmiq_device_t *device, const unsigned char cmd, u
 		return status;
 
 	if (transferred < 8 || (transferred % 2) != 0) {
-		ERROR (device->base.context, "Unexpected packet length (" DC_PRINTF_SIZE ").", transferred);
+		ERROR (device->base.context, "Unexpected packet length (" DC_FORMAT_SIZE ").", transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -255,7 +255,7 @@ deepblu_cosmiq_recv (deepblu_cosmiq_device_t *device, const unsigned char cmd, u
 	length -= 3;
 
 	if (length > size) {
-		ERROR (device->base.context, "Unexpected number of bytes received (" DC_PRINTF_SIZE " " DC_PRINTF_SIZE ").", length, size);
+		ERROR (device->base.context, "Unexpected number of bytes received (" DC_FORMAT_SIZE " " DC_FORMAT_SIZE ").", length, size);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -284,7 +284,7 @@ deepblu_cosmiq_transfer (deepblu_cosmiq_device_t *device, const unsigned char cm
 		return status;
 
 	if (transferred != osize) {
-		ERROR (device->base.context, "Unexpected number of bytes received (" DC_PRINTF_SIZE " " DC_PRINTF_SIZE ").", osize, transferred);
+		ERROR (device->base.context, "Unexpected number of bytes received (" DC_FORMAT_SIZE " " DC_FORMAT_SIZE ").", osize, transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 

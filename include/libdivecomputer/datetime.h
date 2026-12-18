@@ -30,11 +30,7 @@ extern "C" {
 
 #define DC_TIMEZONE_NONE INT_MIN
 
-#if defined (_WIN32) && !defined (__GNUC__)
-typedef __int64 dc_ticks_t;
-#else
 typedef long long int dc_ticks_t;
-#endif
 
 typedef struct dc_datetime_t {
 	int year;

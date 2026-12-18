@@ -139,7 +139,7 @@ halcyon_symbios_recv (halcyon_symbios_device_t *device, unsigned char cmd, unsig
 
 	// Verify the minimum length of the packet.
 	if (len < 3) {
-		ERROR (abstract->context, "Unexpected packet length (" DC_PRINTF_SIZE ").", len);
+		ERROR (abstract->context, "Unexpected packet length (" DC_FORMAT_SIZE ").", len);
 		status = DC_STATUS_PROTOCOL;
 		goto error_exit;
 	}
@@ -174,7 +174,7 @@ halcyon_symbios_recv (halcyon_symbios_device_t *device, unsigned char cmd, unsig
 	if (type == NAK) {
 		// Verify the length of the NAK packet.
 		if (len != 4) {
-			ERROR (abstract->context, "Unexpected NAK packet length (" DC_PRINTF_SIZE ").", len);
+			ERROR (abstract->context, "Unexpected NAK packet length (" DC_FORMAT_SIZE ").", len);
 			status = DC_STATUS_PROTOCOL;
 			goto error_exit;
 		}
@@ -189,7 +189,7 @@ halcyon_symbios_recv (halcyon_symbios_device_t *device, unsigned char cmd, unsig
 
 	// Verify the maximum length of the packet.
 	if (len - 3 > size) {
-		ERROR (abstract->context, "Unexpected packet length (" DC_PRINTF_SIZE ").", len);
+		ERROR (abstract->context, "Unexpected packet length (" DC_FORMAT_SIZE ").", len);
 		status = DC_STATUS_PROTOCOL;
 		goto error_exit;
 	}

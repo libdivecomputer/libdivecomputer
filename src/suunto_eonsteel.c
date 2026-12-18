@@ -149,7 +149,7 @@ suunto_eonsteel_receive_usb(suunto_eonsteel_device_t *device, unsigned char data
 	}
 
 	if (transferred < 2) {
-		ERROR(device->base.context, "Invalid packet length (" DC_PRINTF_SIZE ").", transferred);
+		ERROR(device->base.context, "Invalid packet length (" DC_FORMAT_SIZE ").", transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -192,7 +192,7 @@ suunto_eonsteel_receive_ble(suunto_eonsteel_device_t *device, unsigned char data
 	}
 
 	if (transferred < CRC_SIZE) {
-		ERROR(device->base.context, "Invalid packet length (" DC_PRINTF_SIZE ").", transferred);
+		ERROR(device->base.context, "Invalid packet length (" DC_FORMAT_SIZE ").", transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 

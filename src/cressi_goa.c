@@ -525,7 +525,7 @@ cressi_goa_device_foreach (dc_device_t *abstract, dc_dive_callback_t callback, v
 	HEXDUMP (abstract->context, DC_LOGLEVEL_DEBUG, "Version", id_data, id_size);
 
 	if (id_size < 9) {
-		ERROR (abstract->context, "Unexpected version length (" DC_PRINTF_SIZE ").", id_size);
+		ERROR (abstract->context, "Unexpected version length (" DC_FORMAT_SIZE ").", id_size);
 		status = DC_STATUS_DATAFORMAT;
 		goto error_free_id;
 	}

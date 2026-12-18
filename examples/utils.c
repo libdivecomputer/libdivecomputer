@@ -40,6 +40,8 @@ static unsigned char g_lastchar = '\n';
 	static struct timeval g_timestamp;
 #endif
 
+#define DC_FORMAT_TIMESTAMP "%" DC_FORMAT_MODIFIER_I64 "i.%06" DC_FORMAT_MODIFIER_I64 "i"
+
 int message (const char* fmt, ...)
 {
 	va_list ap;
@@ -52,12 +54,12 @@ int message (const char* fmt, ...)
 			timestamp.QuadPart = now.QuadPart - g_timestamp.QuadPart;
 			timestamp.QuadPart *= 1000000;
 			timestamp.QuadPart /= g_frequency.QuadPart;
-			fprintf (g_logfile, "[%I64i.%06I64i] ", timestamp.QuadPart / 1000000, timestamp.QuadPart % 1000000);
+			fprintf (g_logfile, "[" DC_FORMAT_TIMESTAMP "] ", timestamp.QuadPart / 1000000, timestamp.QuadPart % 1000000);
 #else
 			struct timeval now, timestamp;
 			gettimeofday (&now, NULL);
 			timersub (&now, &g_timestamp, &timestamp);
-			fprintf (g_logfile, "[%lli.%06lli] ", (long long)timestamp.tv_sec, (long long)timestamp.tv_usec);
+			fprintf (g_logfile, "[" DC_FORMAT_TIMESTAMP "] ", (long long)timestamp.tv_sec, (long long)timestamp.tv_usec);
 #endif
 		}
 

@@ -29,21 +29,60 @@
 extern "C" {
 #endif /* __cplusplus */
 
-#if defined(__GNUC__)
-#define DC_ATTR_FORMAT_PRINTF(a,b) __attribute__((format(printf, a, b)))
-#define DC_ATTR_UNUSED             __attribute__((unused))
+#if defined(__GNUC__) || defined(__clang__)
+#define DC_ATTR_FORMAT(fmt,a,b) __attribute__((format(fmt, a, b)))
+#define DC_ATTR_UNUSED          __attribute__((unused))
 #else
-#define DC_ATTR_FORMAT_PRINTF(a,b)
+#define DC_ATTR_FORMAT(fmt,a,b)
 #define DC_ATTR_UNUSED
 #endif
 
-#ifdef _WIN32
-#define DC_PRINTF_SIZE "%Iu"
-#define DC_FORMAT_INT64 "%I64d"
+#if defined(__MINGW32__) || defined(__MINGW64__)
+	#if defined(__clang__)
+		#define DC_FORMAT_PRINTF printf
+	#elif defined(_UCRT) || __USE_MINGW_ANSI_STDIO
+		#define DC_FORMAT_PRINTF gnu_printf
+	#else
+		#define DC_FORMAT_PRINTF ms_printf
+	#endif
 #else
-#define DC_PRINTF_SIZE "%zu"
-#define DC_FORMAT_INT64 "%lld"
+	#define DC_FORMAT_PRINTF printf
 #endif
+
+#if defined(__MINGW32__) || defined(__MINGW64__)
+	#if defined(_UCRT) || __USE_MINGW_ANSI_STDIO
+		#define DC_FORMAT_MODIFIER_I64  "ll"
+		#define DC_FORMAT_MODIFIER_SIZE "z"
+	#else
+		/* Using msvcrt runtime */
+		#define DC_FORMAT_MODIFIER_I64  "I64"
+		#if defined(_WIN64)
+			#define DC_FORMAT_MODIFIER_SIZE "I64"
+		#else
+			#define DC_FORMAT_MODIFIER_SIZE "l"
+		#endif
+	#endif
+#elif defined(_MSC_VER)
+	#if _MSC_VER >= 1900
+		#define DC_FORMAT_MODIFIER_I64  "ll"
+		#define DC_FORMAT_MODIFIER_SIZE "z"
+	#else
+		/* MSVC 2013 and older */
+		#define DC_FORMAT_MODIFIER_I64  "I64"
+		#if defined(_WIN64)
+			#define DC_FORMAT_MODIFIER_SIZE "I64"
+		#else
+			#define DC_FORMAT_MODIFIER_SIZE "l"
+		#endif
+	#endif
+#else
+	#define DC_FORMAT_MODIFIER_I64  "ll"
+	#define DC_FORMAT_MODIFIER_SIZE "z"
+#endif
+
+#define DC_FORMAT_INT64  "%" DC_FORMAT_MODIFIER_I64  "i"
+#define DC_FORMAT_UINT64 "%" DC_FORMAT_MODIFIER_I64  "u"
+#define DC_FORMAT_SIZE   "%" DC_FORMAT_MODIFIER_SIZE "u"
 
 #ifdef _MSC_VER
 #define strcasecmp _stricmp
@@ -63,8 +102,8 @@ int dc_platform_sleep(unsigned int milliseconds);
  * A wrapper for the vsnprintf function, which will always null terminate the
  * string and returns a negative value if the destination buffer is too small.
  */
-int dc_platform_snprintf (char *str, size_t size, const char *format, ...) DC_ATTR_FORMAT_PRINTF(3, 4);
-int dc_platform_vsnprintf (char *str, size_t size, const char *format, va_list ap) DC_ATTR_FORMAT_PRINTF(3, 0);
+int dc_platform_snprintf (char *str, size_t size, const char *format, ...) DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 3, 4);
+int dc_platform_vsnprintf (char *str, size_t size, const char *format, va_list ap) DC_ATTR_FORMAT(DC_FORMAT_PRINTF, 3, 0);
 
 #ifdef __cplusplus
 }

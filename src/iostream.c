@@ -153,7 +153,7 @@ dc_iostream_get_available (dc_iostream_t *iostream, size_t *value)
 
 	status = iostream->vtable->get_available (iostream, &available);
 
-	INFO (iostream->context, "Available: value=" DC_PRINTF_SIZE, available);
+	INFO (iostream->context, "Available: value=" DC_FORMAT_SIZE, available);
 
 out:
 	if (value)
@@ -239,7 +239,7 @@ dc_iostream_ioctl (dc_iostream_t *iostream, unsigned int request, void *data, si
 	// unless it's a variable size request.
 	if (size != DC_IOCTL_SIZE(request) &&
 		!(DC_IOCTL_DIR(request) != DC_IOCTL_DIR_NONE && DC_IOCTL_SIZE(request) == 0)) {
-		ERROR (iostream->context, "Invalid size for ioctl request 0x%08x (" DC_PRINTF_SIZE ").", request, size);
+		ERROR (iostream->context, "Invalid size for ioctl request 0x%08x (" DC_FORMAT_SIZE ").", request, size);
 		return DC_STATUS_INVALIDARGS;
 	}
 

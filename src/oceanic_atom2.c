@@ -596,7 +596,7 @@ oceanic_atom2_ble_read (oceanic_atom2_device_t *device, unsigned char data[], un
 			return rc;
 
 		if (transferred < 4) {
-			ERROR (abstract->context, "Invalid packet size (" DC_PRINTF_SIZE ").", transferred);
+			ERROR (abstract->context, "Invalid packet size (" DC_FORMAT_SIZE ").", transferred);
 			return DC_STATUS_PROTOCOL;
 		}
 

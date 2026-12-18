@@ -789,7 +789,7 @@ dc_usbhid_write (dc_iostream_t *abstract, const void *data, size_t size, size_t 
 out:
 #ifdef _WIN32
 	if ((size_t) nbytes > size) {
-		WARNING (abstract->context, "Number of bytes exceeds the buffer size (" DC_PRINTF_SIZE " > " DC_PRINTF_SIZE ")!", nbytes, size);
+		WARNING (abstract->context, "Number of bytes exceeds the buffer size (" DC_FORMAT_SIZE " > " DC_FORMAT_SIZE ")!", (size_t) nbytes, size);
 		nbytes = size;
 	}
 #endif

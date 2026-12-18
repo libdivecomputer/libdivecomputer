@@ -195,7 +195,7 @@ pelagic_i330r_recv (pelagic_i330r_device_t *device, unsigned char cmd, unsigned 
 
 		// Verify the minimum packet size.
 		if (transferred < 5) {
-			ERROR (abstract->context, "Invalid packet length (" DC_PRINTF_SIZE ").", transferred);
+			ERROR (abstract->context, "Invalid packet length (" DC_FORMAT_SIZE ").", transferred);
 			return DC_STATUS_PROTOCOL;
 		}
 
@@ -314,7 +314,7 @@ pelagic_i330r_init_passcode (pelagic_i330r_device_t *device, const char *pincode
 	// Check the maximum length.
 	size_t len = pincode ? strlen (pincode) : 0;
 	if (len > sizeof(passcode)) {
-		ERROR (abstract->context, "Invalid pincode length (" DC_PRINTF_SIZE ").", len);
+		ERROR (abstract->context, "Invalid pincode length (" DC_FORMAT_SIZE ").", len);
 		return DC_STATUS_INVALIDARGS;
 	}
 

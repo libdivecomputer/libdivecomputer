@@ -136,7 +136,7 @@ deepsix_excursion_recv (deepsix_excursion_device_t *device, unsigned char grp, u
 	}
 
 	if (transferred < 4) {
-		ERROR (abstract->context, "Packet header too short ("DC_PRINTF_SIZE").", transferred);
+		ERROR (abstract->context, "Packet header too short ("DC_FORMAT_SIZE").", transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -153,7 +153,7 @@ deepsix_excursion_recv (deepsix_excursion_device_t *device, unsigned char grp, u
 	}
 
 	if (transferred < 4 + len + 1) {
-		ERROR (abstract->context, "Packet data too short ("DC_PRINTF_SIZE").", transferred);
+		ERROR (abstract->context, "Packet data too short ("DC_FORMAT_SIZE").", transferred);
 		return DC_STATUS_PROTOCOL;
 	}
 

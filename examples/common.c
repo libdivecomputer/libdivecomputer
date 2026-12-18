@@ -37,12 +37,6 @@
 #include "common.h"
 #include "utils.h"
 
-#ifdef _WIN32
-#define DC_TICKS_FORMAT "%I64d"
-#else
-#define DC_TICKS_FORMAT "%lld"
-#endif
-
 #define C_ARRAY_SIZE(array) (sizeof (array) / sizeof *(array))
 
 typedef struct backend_table_t {
@@ -235,7 +229,7 @@ dctool_event_cb (dc_device_t *device, dc_event_type_t event, const void *data, v
 			devinfo->serial, devinfo->serial);
 		break;
 	case DC_EVENT_CLOCK:
-		message ("Event: systime=" DC_TICKS_FORMAT ", devtime=%u\n",
+		message ("Event: systime=" DC_FORMAT_INT64 ", devtime=%u\n",
 			clock->systime, clock->devtime);
 		break;
 	case DC_EVENT_VENDOR:

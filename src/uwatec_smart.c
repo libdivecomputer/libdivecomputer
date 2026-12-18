@@ -91,7 +91,7 @@ uwatec_smart_irda_send (uwatec_smart_device_t *device, unsigned char cmd, const 
 	dc_device_t *abstract = (dc_device_t *) device;
 
 	if (size > DATASIZE_TX) {
-		ERROR (abstract->context, "Command too large (" DC_PRINTF_SIZE ").", size);
+		ERROR (abstract->context, "Command too large (" DC_FORMAT_SIZE ").", size);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -158,7 +158,7 @@ uwatec_smart_serial_send (uwatec_smart_device_t *device, unsigned char cmd, cons
 	dc_device_t *abstract = (dc_device_t *) device;
 
 	if (size > DATASIZE_TX) {
-		ERROR (abstract->context, "Command too large (" DC_PRINTF_SIZE ").", size);
+		ERROR (abstract->context, "Command too large (" DC_FORMAT_SIZE ").", size);
 		return DC_STATUS_PROTOCOL;
 	}
 
@@ -283,7 +283,7 @@ uwatec_smart_usbhid_send (uwatec_smart_device_t *device, unsigned char cmd, cons
 		PACKETSIZE_USBHID_TX + 1 : sizeof(buf);
 
 	if (size > DATASIZE_TX || size + 3 > packetsize) {
-		ERROR (abstract->context, "Command too large (" DC_PRINTF_SIZE ").", size);
+		ERROR (abstract->context, "Command too large (" DC_FORMAT_SIZE ").", size);
 		return DC_STATUS_INVALIDARGS;
 	}
 
@@ -331,7 +331,7 @@ uwatec_smart_usbhid_receive (uwatec_smart_device_t *device, dc_event_progress_t 
 		}
 
 		if (transferred < 1) {
-			ERROR (abstract->context, "Invalid packet length (" DC_PRINTF_SIZE ").", transferred);
+			ERROR (abstract->context, "Invalid packet length (" DC_FORMAT_SIZE ").", transferred);
 			return DC_STATUS_PROTOCOL;
 		}
 
