@@ -75,6 +75,7 @@
 #define NTANKS    10
 
 #define ISDILUENT(id) ((id) >= 5)
+#define ISCCR(mode) ((mode) == CCR || (mode) == CCR_FSP)
 
 #define TRANSMITTER_ID (1u << 16)
 #define INVALIDATED_ID (1u << 16)
@@ -676,7 +677,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 			unsigned int o2 = data[offset + 3];
 			unsigned int he = data[offset + 4];
 			unsigned int enabled = data[offset + 5];
-			if ((o2 != 0 || he != 0) && (!ISDILUENT(id) || divemode == CCR || divemode == CCR_FSP)) {
+			if (o2 != 0 || he != 0) {
 				// All configured gas mixes are (temporarily) stored, because
 				// they can always get enabled later during the dive. Only the
 				// enabled gas mixes are immediately reported.
@@ -709,7 +710,7 @@ halcyon_symbios_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 					tmp.enabled = enabled;
 					tmp.usage = ISDILUENT(id) ? DC_USAGE_DILUENT : DC_USAGE_NONE;
 
-					if (enabled || repeated) {
+					if ((enabled && (!ISDILUENT(id) || ISCCR(divemode))) || repeated) {
 						halcyon_symbios_gasmix_move (gasmix, nenabled, ngasmixes);
 						gasmix[nenabled] = tmp;
 						idx = nenabled++;
