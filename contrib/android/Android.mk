@@ -19,6 +19,8 @@ LOCAL_SRC_FILES := \
 	src/cochran_commander_parser.c \
 	src/common.c \
 	src/context.c \
+	src/cressi_davinci.c \
+	src/cressi_davinci_parser.c \
 	src/cressi_edy.c \
 	src/cressi_edy_parser.c \
 	src/cressi_goa.c \
