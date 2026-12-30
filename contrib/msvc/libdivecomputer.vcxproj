@@ -187,6 +187,8 @@
     <ClCompile Include="..\..\src\cochran_commander_parser.c" />
     <ClCompile Include="..\..\src\common.c" />
     <ClCompile Include="..\..\src\context.c" />
+    <ClCompile Include="..\..\src\cressi_davinci.c" />
+    <ClCompile Include="..\..\src\cressi_davinci_parser.c" />
     <ClCompile Include="..\..\src\cressi_edy.c" />
     <ClCompile Include="..\..\src\cressi_edy_parser.c" />
     <ClCompile Include="..\..\src\cressi_goa.c" />
@@ -329,6 +331,7 @@
     <ClInclude Include="..\..\src\cochran_commander.h" />
     <ClInclude Include="..\..\src\common-private.h" />
     <ClInclude Include="..\..\src\context-private.h" />
+    <ClInclude Include="..\..\src\cressi_davinci.h" />
     <ClInclude Include="..\..\src\cressi_edy.h" />
     <ClInclude Include="..\..\src\cressi_goa.h" />
     <ClInclude Include="..\..\src\cressi_leonardo.h" />
