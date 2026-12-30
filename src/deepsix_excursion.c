@@ -373,7 +373,7 @@ deepsix_excursion_device_foreach (dc_device_t *abstract, dc_dive_callback_t call
 					cmd_previous, sizeof(cmd_previous), rsp_previous, sizeof(rsp_previous), NULL);
 				if (status != DC_STATUS_SUCCESS) {
 					ERROR (abstract->context, "Failed to read the previous dive index");
-					return status;
+					goto error_free;
 				}
 				number = array_uint32_le (rsp_previous);
 			}
