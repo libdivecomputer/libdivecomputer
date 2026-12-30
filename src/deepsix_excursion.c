@@ -395,6 +395,7 @@ deepsix_excursion_device_foreach (dc_device_t *abstract, dc_dive_callback_t call
 
 		if (headersize < HEADERSIZE_MIN || headersize != (fw6 ? rsp_header[2] : HEADERSIZE_V0)) {
 			ERROR (abstract->context, "Unexpected size of the dive header (%u).", headersize);
+			status = DC_STATUS_PROTOCOL;
 			goto error_free;
 		}
 
