@@ -21,26 +21,19 @@
 
 #include <string.h> // memcpy, memset, memcmp, strspn
 
-#include <libdivecomputer/ble.h>
-
 #include "cressi_davinci.h"
 #include "context-private.h"
 #include "device-private.h"
 #include "checksum.h"
 #include "array.h"
+#include "platform.h"
 
 /*
  * A command is a register number, length, arguments and CRC. The reply
  * echoes the register, followed by the length, status, payload and CRC.
  * The register, length and CRC are 16-bit big-endian values. Lengths
- * include the entire frame. Each command is followed by an explicit read
- * on a second characteristic. No notification subscription is needed.
+ * include the entire frame.
  */
-static const dc_ble_uuid_t cressi_davinci_uuid_write =
-	{0x03, 0xd9, 0x7c, 0x10, 0x00, 0x1f, 0x11, 0xee, 0xbe, 0x56, 0x02, 0x42, 0xac, 0x12, 0x00, 0x02};
-static const dc_ble_uuid_t cressi_davinci_uuid_read =
-	{0x03, 0xd9, 0x7d, 0x1e, 0x00, 0x1f, 0x11, 0xee, 0xbe, 0x56, 0x02, 0x42, 0xac, 0x12, 0x00, 0x02};
-
 #define ADDR_SERIAL   0x0012
 #define ADDR_FIRMWARE 0x0014
 #define ADDR_NAME     0x0016
@@ -53,6 +46,7 @@ static const dc_ble_uuid_t cressi_davinci_uuid_read =
 #define SZ_PAGE     (5 * SZ_RECORD)
 #define SZ_HEADER   DAVINCI_HEADER_SIZE
 
+#define MAX_PARAMS 8
 #define MAX_DIVES 65535u
 #define NSTEPS    1000u
 #define FP_SIZE 13 /* timestamp, sample count and profile checksum */
@@ -145,13 +139,10 @@ cressi_davinci_transfer (cressi_davinci_device_t *device, unsigned int addr,
 	if (device_is_cancelled (abstract))
 		return DC_STATUS_CANCELLED;
 
-	if (isize > 8 || osize > SZ_HEADER)
+	if (isize > MAX_PARAMS || osize > SZ_HEADER)
 		return DC_STATUS_INVALIDARGS;
 
-	// The ioctl buffer starts with the characteristic UUID.
-	unsigned char request[sizeof(dc_ble_uuid_t) + 4 + 8 + 2];
-	memcpy (request, cressi_davinci_uuid_write, sizeof(dc_ble_uuid_t));
-	unsigned char *cmd = request + sizeof(dc_ble_uuid_t);
+	unsigned char cmd[4 + MAX_PARAMS + 2];
 	array_uint16_be_set (cmd, addr);
 	array_uint16_be_set (cmd + 2, 4 + isize + 2);
 	if (isize)
@@ -159,22 +150,24 @@ cressi_davinci_transfer (cressi_davinci_device_t *device, unsigned int addr,
 	unsigned short crc = checksum_crc16_ccitt (cmd, 4 + isize, 0xFFFF, 0);
 	array_uint16_be_set (cmd + 4 + isize, crc);
 
-	dc_status_t rc = dc_iostream_ioctl (device->iostream, DC_IOCTL_BLE_CHARACTERISTIC_WRITE,
-		request, sizeof(dc_ble_uuid_t) + 4 + isize + 2);
+	size_t written = 0;
+	dc_status_t rc = dc_iostream_write (device->iostream, cmd, 4 + isize + 2, &written);
 	if (rc != DC_STATUS_SUCCESS) {
 		ERROR (abstract->context, "Failed to write register %#06x.", addr);
 		return rc;
+	}
+	if (written != 4 + isize + 2) {
+		ERROR (abstract->context, "Unexpected write size (" DC_FORMAT_SIZE " %u).", written, 4 + isize + 2);
+		return DC_STATUS_PROTOCOL;
 	}
 
 	if (device_is_cancelled (abstract))
 		return DC_STATUS_CANCELLED;
 
-	// The size is fixed for each register, including the last sample page.
-	// Request the exact size so the BLE backend can enforce a complete read.
-	unsigned char response[sizeof(dc_ble_uuid_t) + 5 + SZ_HEADER + 2] = {0};
-	memcpy (response, cressi_davinci_uuid_read, sizeof(dc_ble_uuid_t));
-	rc = dc_iostream_ioctl (device->iostream, DC_IOCTL_BLE_CHARACTERISTIC_READ,
-		response, sizeof(dc_ble_uuid_t) + 5 + osize + 2);
+	// Each register has a fixed reply size, including the last sample page.
+	unsigned char packet[5 + SZ_HEADER + 2];
+	size_t actual = 0;
+	rc = dc_iostream_read (device->iostream, packet, 5 + osize + 2, &actual);
 	if (rc != DC_STATUS_SUCCESS) {
 		ERROR (abstract->context, "Failed to read register %#06x.", addr);
 		return rc;
@@ -183,11 +176,20 @@ cressi_davinci_transfer (cressi_davinci_device_t *device, unsigned int addr,
 	if (device_is_cancelled (abstract))
 		return DC_STATUS_CANCELLED;
 
-	const unsigned char *packet = response + sizeof(dc_ble_uuid_t);
+	if (actual != 5 + osize + 2) {
+		ERROR (abstract->context, "Unexpected read size (" DC_FORMAT_SIZE " %u).", actual, 5 + osize + 2);
+		return DC_STATUS_PROTOCOL;
+	}
+
 	unsigned int reg = array_uint16_be (packet);
+	if (reg != addr) {
+		ERROR (abstract->context, "Unexpected register (%#06x %#06x).", reg, addr);
+		return DC_STATUS_PROTOCOL;
+	}
+
 	unsigned int length = array_uint16_be (packet + 2);
-	if (reg != addr || length != 5 + osize + 2) {
-		ERROR (abstract->context, "Unexpected response register (%#06x) or size (%u).", reg, length);
+	if (length != actual) {
+		ERROR (abstract->context, "Unexpected response length (%u " DC_FORMAT_SIZE ").", length, actual);
 		return DC_STATUS_PROTOCOL;
 	}
 
