@@ -251,7 +251,7 @@ error_exit:
 }
 
 static dc_status_t
-halcyon_symbios_download (halcyon_symbios_device_t *device, dc_event_progress_t *progress, unsigned char request, const unsigned char data[], unsigned int size, unsigned char block, dc_buffer_t *buffer, unsigned int *errorcode)
+halcyon_symbios_download_once (halcyon_symbios_device_t *device, dc_event_progress_t *progress, unsigned char request, const unsigned char data[], unsigned int size, unsigned char block, dc_buffer_t *buffer, unsigned int *errorcode)
 {
 	dc_status_t status = DC_STATUS_SUCCESS;
 	dc_device_t *abstract = (dc_device_t *) device;
@@ -294,10 +294,19 @@ halcyon_symbios_download (halcyon_symbios_device_t *device, dc_event_progress_t 
 		unsigned int len = 0;
 		unsigned char payload[2 + SZ_BLOCK] = {0};
 		unsigned int nretries = 0;
-		while ((status = halcyon_symbios_recv (device, block, payload, sizeof(payload), &len, NULL)) != DC_STATUS_SUCCESS) {
+		unsigned int nakcode = 0;
+		while ((status = halcyon_symbios_recv (device, block, payload, sizeof(payload), &len, &nakcode)) != DC_STATUS_SUCCESS) {
 			// Abort if the error is fatal.
-			if (status != DC_STATUS_PROTOCOL) {
+			if (status != DC_STATUS_PROTOCOL && status != DC_STATUS_TIMEOUT) {
 				ERROR (abstract->context, "Failed to receive the answer.");
+				goto error_exit;
+			}
+
+			// Abort if the device timed out, or didn't answer the previous
+			// NAK. The transfer is gone, and another NAK won't resume it.
+			if (nakcode == (ERR_TIMEOUT | ERR_BASE) ||
+				(status == DC_STATUS_TIMEOUT && nretries > 0)) {
+				ERROR (abstract->context, "The device abandoned the transfer.");
 				goto error_exit;
 			}
 
@@ -305,6 +314,14 @@ halcyon_symbios_download (halcyon_symbios_device_t *device, dc_event_progress_t 
 			if (nretries++ >= MAXRETRIES) {
 				ERROR (abstract->context, "Reached the maximum number of retries.");
 				goto error_exit;
+			}
+
+			// After a timeout, the block may still arrive late. Discard it
+			// before requesting a re-transmission, so it isn't mistaken for
+			// the re-transmitted block.
+			if (status == DC_STATUS_TIMEOUT) {
+				dc_iostream_sleep (device->iostream, 300);
+				dc_iostream_purge (device->iostream, DC_DIRECTION_INPUT);
 			}
 
 			// Send a NAK to request a re-transmission.
@@ -376,6 +393,43 @@ error_exit:
 	return status;
 }
 
+static dc_status_t
+halcyon_symbios_download (halcyon_symbios_device_t *device, dc_event_progress_t *progress, unsigned char request, const unsigned char data[], unsigned int size, unsigned char block, dc_buffer_t *buffer, unsigned int *errorcode)
+{
+	dc_status_t status = DC_STATUS_SUCCESS;
+	dc_device_t *abstract = (dc_device_t *) device;
+	unsigned int errcode = 0;
+
+	const unsigned int initial = progress ? progress->current : 0;
+
+	unsigned int nretries = 0;
+	while ((status = halcyon_symbios_download_once (device, progress, request, data, size, block, buffer, &errcode)) != DC_STATUS_SUCCESS) {
+		// Abort if the error is fatal, or the device rejected the request.
+		if ((status != DC_STATUS_PROTOCOL && status != DC_STATUS_TIMEOUT) || errcode)
+			break;
+
+		// Abort if the maximum number of retries is reached.
+		if (nretries++ >= MAXRETRIES)
+			break;
+
+		WARNING (abstract->context, "Download failed, re-sending the request (%u/%u).", nretries, MAXRETRIES);
+
+		// Discard any late packets from the abandoned transfer.
+		dc_iostream_sleep (device->iostream, 300);
+		dc_iostream_purge (device->iostream, DC_DIRECTION_INPUT);
+
+		// Restart the progress.
+		if (progress)
+			progress->current = initial;
+	}
+
+	if (errorcode) {
+		*errorcode = errcode;
+	}
+
+	return status;
+}
+
 dc_status_t
 halcyon_symbios_device_open (dc_device_t **out, dc_context_t *context, dc_iostream_t *iostream)
 {
@@ -396,8 +450,8 @@ halcyon_symbios_device_open (dc_device_t **out, dc_context_t *context, dc_iostre
 	device->iostream = iostream;
 	memset(device->fingerprint, 0, sizeof(device->fingerprint));
 
-	// Set the timeout for receiving data (3000ms).
-	status = dc_iostream_set_timeout (device->iostream, 3000);
+	// Set the timeout for receiving data (5000ms).
+	status = dc_iostream_set_timeout (device->iostream, 5000);
 	if (status != DC_STATUS_SUCCESS) {
 		ERROR (context, "Failed to set the timeout.");
 		goto error_free;
